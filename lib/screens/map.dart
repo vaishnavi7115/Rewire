@@ -1,7 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-class MapScreen extends StatelessWidget {
+class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
+
+  @override
+  State<MapScreen> createState() => _MapScreenState();
+}
+
+class _MapScreenState extends State<MapScreen> {
+  GoogleMapController? mapController;
+  static const LatLng demoLocation = LatLng(17.3850, 78.4867);
+  final Set<Marker> markers = {
+    Marker(
+      markerId: const MarkerId('demo'),
+      position: LatLng(17.3855, 78.4867),
+      infoWindow: const InfoWindow(
+        title: 'Demo Risk Zone',
+        snippet: 'Static demo marker',
+      ),
+    ),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -46,72 +65,24 @@ class MapScreen extends StatelessWidget {
                 height: 380,
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0E2C31),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: const Color(0xFF1FA2C9), width: 1),
                 ),
-                child: Stack(
-                  children: [
-                    // Background
-                    Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(18),
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(0xFF0E2C31), Color(0xFF071F23)],
-                        ),
-                      ),
-                    ),
-                    // Risk zone indicators
-                    Positioned(
-                      top: 60,
-                      left: 40,
-                      child: _riskZoneMarker('Downtown', 'High Risk'),
-                    ),
-                    Positioned(
-                      top: 100,
-                      right: 50,
-                      child: _riskZoneMarker('North Ave Bar', 'High Risk'),
-                    ),
-                    Positioned(
-                      top: 200,
-                      left: 80,
-                      child: _riskZoneMarker('Main Street', 'Medium Risk'),
-                    ),
-                    Positioned(
-                      bottom: 60,
-                      right: 70,
-                      child: _riskZoneMarker('West District', 'Medium Risk'),
-                    ),
-                    // User location
-                    Positioned(
-                      top: 180,
-                      left: 160,
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 24,
-                            height: 24,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: const Color(0xFF1FA2C9),
-                              border: Border.all(color: Colors.white, width: 3),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'You',
-                            style: TextStyle(
-                              color: Color(0xFF1FA2C9),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                child: GoogleMap(
+                  initialCameraPosition: const CameraPosition(
+                    target: demoLocation,
+                    zoom: 14,
+                  ),
+                  zoomControlsEnabled: false,
+                  compassEnabled: false,
+                  tiltGesturesEnabled: false,
+                  scrollGesturesEnabled: true,
+                  zoomGesturesEnabled: true,
+                  rotateGesturesEnabled: false,
+                  markers: markers,
+                  onMapCreated: (controller) {
+                    mapController = controller;
+                  },
                 ),
               ),
               SizedBox(height: h * 0.03),
@@ -154,6 +125,13 @@ class MapScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              SizedBox(height: h * 0.04),
+
+              // Alert disabled for demo stability
+              ElevatedButton(
+                onPressed: null,
+                child: const Text("Alert Disabled"),
               ),
               SizedBox(height: h * 0.04),
 
@@ -204,36 +182,6 @@ class MapScreen extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _riskZoneMarker(String name, String riskLevel) {
-    return Column(
-      children: [
-        Icon(
-          Icons.location_on_rounded,
-          color: riskLevel == 'High Risk' ? Colors.red : Colors.orange,
-          size: 32,
-        ),
-        const SizedBox(height: 4),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-            color: riskLevel == 'High Risk'
-                ? Colors.red.withOpacity(0.2)
-                : Colors.orange.withOpacity(0.2),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Text(
-            name,
-            style: TextStyle(
-              color: riskLevel == 'High Risk' ? Colors.red : Colors.orange,
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-      ],
     );
   }
 

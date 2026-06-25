@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'daily_check.dart';
 import 'ai_session.dart';
+import 'VoiceTherapyScreen.dart';
+import 'MeditationScreen.dart';
+import 'BreathingScreen.dart';
+import 'MindGameScreen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -10,13 +15,16 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  final supabase = Supabase.instance.client;
+
   late String _currentDate;
-  late String _userName;
-  int _recoveryScore = 72;
+  String _userName = "User";
+  bool _sessionDoneToday = false;
 
   @override
   void initState() {
     super.initState();
+
     final now = DateTime.now();
     final weekday = [
       'Monday',
@@ -25,8 +33,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       'Thursday',
       'Friday',
       'Saturday',
-      'Sunday',
+      'Sunday'
     ][now.weekday - 1];
+
     final month = [
       'Jan',
       'Feb',
@@ -39,10 +48,79 @@ class _DashboardScreenState extends State<DashboardScreen> {
       'Sep',
       'Oct',
       'Nov',
-      'Dec',
+      'Dec'
     ][now.month - 1];
+
     _currentDate = '$weekday, $month ${now.day}';
-    _userName = 'User';
+    _loadDashboardData();
+  }
+
+  Future<void> _loadDashboardData() async {
+    final user = supabase.auth.currentUser;
+    if (user == null) return;
+
+    try {
+      final userData =
+          await supabase.from('users').select().eq('id', user.id).single();
+
+      final data = await supabase
+          .from('daily_checks')
+          .select()
+          .eq('user_id', user.id)
+          .order('created_at', ascending: false);
+
+      bool todayDone = false;
+
+      if (data.isNotEmpty) {
+        final today = DateTime.now().toString().substring(0, 10);
+        for (var item in data) {
+          if ((item['created_at'] ?? "").toString().startsWith(today)) {
+            todayDone = true;
+            break;
+          }
+        }
+      }
+
+      setState(() {
+        _userName = userData['name'] ?? "User";
+        _sessionDoneToday = todayDone;
+      });
+    } catch (e) {
+      print("Dashboard error: $e");
+    }
+  }
+
+  /// 🔥 FEATURE CARD
+  Widget featureCard(
+      String title, IconData icon, Color color, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 110,
+        decoration: BoxDecoration(
+          color: const Color(0xFF0E2C31),
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: color.withOpacity(0.3),
+              blurRadius: 12,
+              spreadRadius: 2,
+            )
+          ],
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: color, size: 30),
+            const SizedBox(height: 10),
+            Text(
+              title,
+              style: const TextStyle(color: Colors.white),
+            )
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -53,13 +131,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFF041C1F),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.push(
+        onPressed: () async {
+          await Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => const AISessionScreen()),
+            MaterialPageRoute(builder: (_) => const AISessionScreen()),
           );
+          _loadDashboardData();
         },
-        tooltip: 'Start AI Session',
         child: const Icon(Icons.add),
       ),
       body: SingleChildScrollView(
@@ -72,7 +150,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(height: h * 0.02),
-              // Header
+
+              /// HEADER
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -98,152 +177,79 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ],
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
                       color: const Color(0xFF0E2C31),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Icon(
-                          Icons.schedule_rounded,
-                          size: 14,
-                          color: Color(0xFF1FA2C9),
-                        ),
-                        SizedBox(width: 6),
+                      children: [
+                        const Icon(Icons.schedule,
+                            size: 14, color: Color(0xFF1FA2C9)),
+                        const SizedBox(width: 6),
                         Text(
-                          'Next: Sun 6PM',
-                          style: TextStyle(fontSize: 12, color: Colors.white),
+                          _sessionDoneToday
+                              ? "Session Completed"
+                              : "Session Pending",
+                          style: const TextStyle(
+                              fontSize: 12, color: Colors.white),
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              SizedBox(height: h * 0.04),
 
-              // Recovery Score Card
+              SizedBox(height: h * 0.05),
+
+              /// BIG CARD (UNCHANGED)
               Container(
-                padding: const EdgeInsets.all(20),
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
                   color: const Color(0xFF0E2C31),
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFF1FA2C9), width: 1),
+                  border: Border.all(
+                    color: const Color(0xFF1FA2C9),
+                    width: 1,
+                  ),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'AI Recovery Score',
-                          style: TextStyle(
-                            color: Color(0xFFB0B0B0),
-                            fontSize: 13,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '$_recoveryScore/100',
-                          style: const TextStyle(
-                            fontSize: 32,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1FA2C9),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Container(
-                      height: 70,
-                      width: 70,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: const Color(0xFF1FA2C9),
-                          width: 3,
-                        ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Text(
+                      'Next Therapy Session',
+                      style: TextStyle(
+                        color: Color(0xFFB0B0B0),
+                        fontSize: 14,
                       ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.trending_up_rounded,
-                          color: Color(0xFF1FA2C9),
-                          size: 32,
-                        ),
+                    ),
+                    SizedBox(height: 10),
+                    Text(
+                      '12 April 2026',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1FA2C9),
+                      ),
+                    ),
+                    SizedBox(height: 14),
+                    Text(
+                      '"Small steps every day lead to big changes."',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                        fontStyle: FontStyle.italic,
                       ),
                     ),
                   ],
                 ),
               ),
-              SizedBox(height: h * 0.02),
 
-              // Next Therapy Session
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0E2C31),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.calendar_today_rounded,
-                      color: Color(0xFF1FA2C9),
-                      size: 20,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
-                          Text(
-                            'Next Therapy Session',
-                            style: TextStyle(
-                              color: Color(0xFFB0B0B0),
-                              fontSize: 13,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Today at 3:30 PM',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(height: h * 0.035),
-
-              // Recommended Exercises
-              const Text(
-                'Recommended Exercises',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-              SizedBox(height: h * 0.02),
-              _exerciseCard('Breathing Exercise', '5 min', Icons.air_rounded),
-              _exerciseCard(
-                'Grounding Technique',
-                '10 min',
-                Icons.grass_rounded,
-              ),
-              _exerciseCard('Mindful Journaling', '7 min', Icons.note_rounded),
               SizedBox(height: h * 0.03),
 
-              // Daily Check Button
+              /// DAILY CHECK BUTTON (UNCHANGED)
               SizedBox(
                 width: double.infinity,
                 height: 56,
@@ -254,13 +260,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  onPressed: () {
-                    Navigator.push(
+                  onPressed: () async {
+                    await Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (_) => const DailyCheckScreen(),
                       ),
                     );
+                    _loadDashboardData();
                   },
                   child: const Text(
                     'Start Daily Check',
@@ -272,45 +279,45 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
               ),
-              SizedBox(height: h * 0.1),
+
+              SizedBox(height: h * 0.04),
+
+              /// 🔥 FEATURE GRID (NEW SEXY PART)
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 15,
+                mainAxisSpacing: 15,
+                childAspectRatio: 1.2,
+                children: [
+                  featureCard("Voice Therapy", Icons.mic, Colors.blue, () {
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => VoiceTherapyScreen()));
+                  }),
+                  featureCard(
+                      "Meditation", Icons.self_improvement, Colors.green, () {
+                    Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => MeditationScreen()));
+                  }),
+                  featureCard("Breathing", Icons.air, Colors.cyan, () {
+                    Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => BreathingScreen()));
+                  }),
+                  featureCard("Mind Game", Icons.sports_esports, Colors.purple,
+                      () {
+                    Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => MindGameScreen()));
+                  }),
+                ],
+              ),
+
+              SizedBox(height: h * 0.07),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _exerciseCard(String title, String duration, IconData icon) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0E2C31),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: const Color(0xFF1FA2C9), size: 24),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                duration,
-                style: const TextStyle(color: Color(0xFFB0B0B0), fontSize: 12),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }

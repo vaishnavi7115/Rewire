@@ -1,8 +1,45 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'login.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  int checkIns = 0;
+  int score = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    fetchData();
+  }
+
+  Future<void> fetchData() async {
+    final supabase = Supabase.instance.client;
+    final user = supabase.auth.currentUser;
+
+    if (user == null) return;
+
+    final data =
+        await supabase.from('daily_checks').select().eq('user_id', user.id);
+
+    checkIns = data.length;
+
+    if (data.isNotEmpty) {
+      double avg =
+          data.map((e) => (e['score'] ?? 0) as int).reduce((a, b) => a + b) /
+              data.length;
+
+      score = avg.toInt();
+    }
+
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +81,7 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF1FA2C9).withOpacity(0.3),
+                      color: const Color(0xFF1FA2C9).withValues(alpha: 0.3),
                       blurRadius: 20,
                       offset: const Offset(0, 4),
                     ),
@@ -62,7 +99,7 @@ class ProfileScreen extends StatelessWidget {
 
               // User Info
               const Text(
-                'Alex Johnson',
+                'Vaishnavi',
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
@@ -71,7 +108,7 @@ class ProfileScreen extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               const Text(
-                'alex.johnson@email.com',
+                'yshnavi1818@gmail.com',
                 style: TextStyle(fontSize: 13, color: Color(0xFFB0B0B0)),
               ),
               SizedBox(height: h * 0.035),
@@ -90,15 +127,15 @@ class ProfileScreen extends StatelessWidget {
                     Container(
                       width: 1,
                       height: 50,
-                      color: const Color(0xFF1FA2C9).withOpacity(0.3),
+                      color: const Color(0xFF1FA2C9).withValues(alpha: 0.3),
                     ),
-                    _buildStat('72', 'Recovery Score'),
+                    _buildStat('$score', 'Recovery Score'),
                     Container(
                       width: 1,
                       height: 50,
-                      color: const Color(0xFF1FA2C9).withOpacity(0.3),
+                      color: const Color(0xFF1FA2C9).withValues(alpha: 0.3),
                     ),
-                    _buildStat('15', 'check-ins'),
+                    _buildStat('$checkIns', 'check-ins'),
                   ],
                 ),
               ),
@@ -140,7 +177,7 @@ class ProfileScreen extends StatelessWidget {
                 height: 56,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red.withOpacity(0.15),
+                    backgroundColor: Colors.red.withValues(alpha: 0.15),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                       side: const BorderSide(color: Colors.red, width: 1),
@@ -208,7 +245,7 @@ class ProfileScreen extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: const Color(0xFF1FA2C9).withOpacity(0.15),
+                color: const Color(0xFF1FA2C9).withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Center(
@@ -270,7 +307,8 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
             TextButton(
-              onPressed: () {
+              onPressed: () async {
+                await Supabase.instance.client.auth.signOut();
                 Navigator.pushAndRemoveUntil(
                   context,
                   MaterialPageRoute(builder: (_) => const LoginScreen()),

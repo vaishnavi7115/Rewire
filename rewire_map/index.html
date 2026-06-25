@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Geo Alert</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+    <style>
+        #map { height: 100vh; }
+
+        .alert-box {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: red;
+            color: white;
+            padding: 12px;
+            font-weight: bold;
+            z-index: 1000;
+        }
+
+        button {
+            position: absolute;
+            top: 80px;
+            left: 20px;
+            padding: 12px;
+            background: black;
+            color: white;
+            border-radius: 6px;
+            z-index: 1000;
+            border: none;
+        }
+    </style>
+</head>
+
+<body>
+
+<div id="map"></div>
+<div class="alert-box">🚨 HIGH RISK ZONES 🚨</div>
+
+<button onclick="stopSiren()">🛑 STOP SIREN</button>
+
+<audio id="siren" loop>
+    <source src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg">
+</audio>
+
+<script>
+    var map = L.map('map').setView([17.3850, 78.4867], 13);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    var siren = document.getElementById("siren");
+    var userMarker;
+
+    var zones = [];
+
+    var redIcon = L.icon({
+        iconUrl: 'https://maps.google.com/mapfiles/ms/icons/red-dot.png',
+        iconSize: [32, 32]
+    });
+
+    let userInteracted = false;
+
+    document.body.addEventListener("click", () => {
+        userInteracted = true;
+    }, { once: true });
+
+    function stopSiren() {
+        siren.pause();
+        siren.currentTime = 0;
+    }
+
+    function getDistance(lat1, lon1, lat2, lon2) {
+        var R = 6371000;
+        var dLat = (lat2 - lat1) * Math.PI / 180;
+        var dLon = (lon2 - lon1) * Math.PI / 180;
+
+        var a =
+            Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * Math.PI / 180) *
+            Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+
+        var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+    }
+
+    function addZone(lat, lng) {
+
+        zones.push({lat, lng});
+
+        L.marker([lat, lng], {icon: redIcon})
+            .addTo(map)
+            .bindPopup("Alcohol Zone");
+
+        L.circle([lat, lng], {
+            color: 'red',
+            fillColor: '#ff0000',
+            fillOpacity: 0.5,
+            radius: 200
+        }).addTo(map);
+    }
+
+    function fetchAllPlaces() {
+
+        let realShops = [
+
+            // KPHB / Kukatpally
+            [17.4948, 78.3996],
+            [17.4983, 78.3915],
+            [17.4801, 78.3920],
+            [17.4852, 78.4010],
+
+            // Miyapur / Hafeezpet
+            [17.4910, 78.4045],
+            [17.4945, 78.3870],
+            [17.4962, 78.3795],
+
+            // Nizampet / Pragathi Nagar
+            [17.4875, 78.3952],
+            [17.4898, 78.4080],
+            [17.4840, 78.4105],
+
+            // Bachupally
+            [17.5360, 78.3845],
+            [17.5325, 78.3910],
+            [17.5280, 78.3980],
+
+            // Chandanagar
+            [17.4935, 78.3260],
+            [17.4890, 78.3205],
+            [17.4865, 78.3320],
+
+            // Lingampally / BHEL
+            [17.4895, 78.3080],
+            [17.4845, 78.3000],
+
+            // Extra spread
+            [17.5005, 78.4100],
+            [17.4780, 78.4050],
+            [17.4950, 78.4150],
+            [17.5050, 78.3950],
+        ];
+
+        realShops.forEach(shop => addZone(shop[0], shop[1]));
+    }
+
+    let inDanger = false;
+
+    function onLocationFound(e) {
+
+        if (userMarker) map.removeLayer(userMarker);
+
+        let lat = e.latlng.lat;
+        let lng = e.latlng.lng;
+
+        // 🔥 ADD USER LOCATION ALSO AS RED ZONE (FOR DEMO)
+        addZone(lat, lng);
+
+        userMarker = L.marker([lat, lng], {icon: redIcon})
+            .addTo(map)
+            .bindPopup("YOU (HIGH RISK)").openPopup();
+
+        map.setView([lat, lng], 15);
+
+        checkDanger(lat, lng);
+    }
+
+    function checkDanger(userLat, userLng) {
+
+        let inside = false;
+
+        zones.forEach(zone => {
+            let dist = getDistance(userLat, userLng, zone.lat, zone.lng);
+            if (dist <= 200) {
+                inside = true;
+            }
+        });
+
+        if (inside && !inDanger) {
+            inDanger = true;
+
+            if (userInteracted) {
+                siren.play();
+            }
+
+        } else if (!inside && inDanger) {
+            inDanger = false;
+            stopSiren();
+        }
+    }
+
+    fetchAllPlaces();
+
+    map.locate({
+        watch: true,
+        enableHighAccuracy: true
+    });
+
+    map.on('locationfound', onLocationFound);
+
+    map.on('locationerror', function() {
+        alert("Please enable location!");
+    });
+</script>
+
+</body>
+</html>

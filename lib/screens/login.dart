@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'create_account.dart';
 import 'navbar.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -13,6 +14,7 @@ class _LoginScreenState extends State<LoginScreen> {
   late TextEditingController _usernameController;
   late TextEditingController _passwordController;
   bool _obscurePassword = true;
+  bool _isLoading = false;
 
   @override
   void initState() {
@@ -52,19 +54,24 @@ class _LoginScreenState extends State<LoginScreen> {
                 style: TextStyle(fontSize: 14, color: Color(0xFFB0B0B0)),
               ),
               SizedBox(height: h * 0.06),
+
               _buildTextField(
                 controller: _usernameController,
                 label: 'Email',
                 hint: 'Enter your email',
               ),
+
               SizedBox(height: h * 0.02),
+
               _buildTextField(
                 controller: _passwordController,
                 label: 'Password',
                 hint: 'Enter your password',
                 isPassword: true,
               ),
+
               SizedBox(height: h * 0.04),
+
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
@@ -75,13 +82,56 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
+
               SizedBox(height: h * 0.02),
-              _buildButton(context, 'Log In', () {
-                Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (_) => const NavBarScreen()),
-                );
+
+              // 🔥 UPDATED BUTTON (ONLY THIS CHANGED)
+              _buildButton(context, 'Log In', _isLoading, () async {
+                // Get input values and trim whitespace
+                final email = _usernameController.text.trim();
+                final password = _passwordController.text.trim();
+
+                // Validate: Check if fields are empty
+                if (email.isEmpty || password.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text("Please fill all fields")),
+                  );
+                  return;
+                }
+
+                setState(() => _isLoading = true);
+
+                try {
+                  final supabase = Supabase.instance.client;
+                  final res = await supabase.auth.signInWithPassword(
+                    email: email,
+                    password: password,
+                  );
+
+                  if (!mounted) return;
+                  if (res.user == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text("Invalid credentials")),
+                    );
+                    return;
+                  }
+
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => const NavBarScreen()),
+                  );
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text("Invalid credentials")),
+                  );
+                } finally {
+                  if (!mounted) return;
+                  setState(() => _isLoading = false);
+                }
               }),
+
               SizedBox(height: h * 0.03),
+
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -109,6 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ],
               ),
+
               SizedBox(height: h * 0.05),
             ],
           ),
@@ -174,6 +225,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildButton(
     BuildContext context,
     String text,
+    bool isLoading,
     VoidCallback onPressed,
   ) {
     return SizedBox(
@@ -186,15 +238,34 @@ class _LoginScreenState extends State<LoginScreen> {
             borderRadius: BorderRadius.circular(14),
           ),
         ),
-        onPressed: onPressed,
-        child: Text(
-          text,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        onPressed: isLoading ? null : onPressed,
+        child: isLoading
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'Logging In...',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  SizedBox(width: 8),
+                  CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 2,
+                  ),
+                ],
+              )
+            : Text(
+                text,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
       ),
     );
   }

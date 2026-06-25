@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'navbar.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class CreateAccount extends StatefulWidget {
   const CreateAccount({super.key});
@@ -9,207 +9,210 @@ class CreateAccount extends StatefulWidget {
 }
 
 class _CreateAccountState extends State<CreateAccount> {
-  late TextEditingController _nameController;
-  late TextEditingController _emailController;
-  late TextEditingController _passwordController;
-  late TextEditingController _confirmPasswordController;
-  bool _obscurePassword = true;
-  bool _obscureConfirmPassword = true;
+  final supabase = Supabase.instance.client;
 
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController();
-    _emailController = TextEditingController();
-    _passwordController = TextEditingController();
-    _confirmPasswordController = TextEditingController();
+  final nameController = TextEditingController();
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+
+  bool isLoading = false;
+
+  /// 🔥 QUESTIONS (YOURS)
+  String q1 = "";
+  String q2 = "";
+  String q3 = "";
+  String q4 = "";
+  String q5 = "";
+  String q6 = "";
+  String q7 = "";
+  String q8 = "";
+  String q9 = "";
+  String q10 = "";
+
+  Future<void> signup() async {
+    final name = nameController.text.trim();
+    final email = emailController.text.trim();
+    final password = passwordController.text.trim();
+
+    if (name.isEmpty ||
+        email.isEmpty ||
+        password.isEmpty ||
+        q1.isEmpty ||
+        q2.isEmpty ||
+        q3.isEmpty ||
+        q4.isEmpty ||
+        q5.isEmpty ||
+        q6.isEmpty ||
+        q7.isEmpty ||
+        q8.isEmpty ||
+        q9.isEmpty ||
+        q10.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Please fill all fields")),
+      );
+      return;
+    }
+
+    setState(() => isLoading = true);
+
+    try {
+      final res = await supabase.auth.signUp(
+        email: email,
+        password: password,
+      );
+
+      final user = res.user;
+
+      if (user != null) {
+        await supabase.from('users').insert({
+          'id': user.id,
+          'name': name,
+          'email': email,
+
+          /// 🔥 STORE ALL QUESTIONS
+          'sober_duration': q1,
+          'past_frequency': q2,
+          'rehab_history': q3,
+          'current_feeling': q4,
+          'stress_frequency': q5,
+          'anxiety_expression': q6,
+          'trigger_cause': q7,
+          'craving_time': q8,
+          'nearby_shops': q9,
+          'support_system': q10,
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Account Created")),
+        );
+
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    }
+
+    setState(() => isLoading = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final h = MediaQuery.of(context).size.height;
-    final w = MediaQuery.of(context).size.width;
 
     return Scaffold(
       backgroundColor: const Color(0xFF041C1F),
       body: SingleChildScrollView(
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: w * 0.06,
-            vertical: h * 0.05,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(height: h * 0.08),
-              const Text(
-                'Create Account',
-                style: TextStyle(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            SizedBox(height: h * 0.05),
+            const Text(
+              "Create Account",
+              style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
+                  color: Colors.white),
+            ),
+            SizedBox(height: h * 0.04),
+            _input(nameController, "Name"),
+            _input(emailController, "Email"),
+            _input(passwordController, "Password", isPass: true),
+            SizedBox(height: h * 0.03),
+            const Text("Psychology Intake",
+                style: TextStyle(color: Colors.white, fontSize: 16)),
+            SizedBox(height: h * 0.02),
+            _radio(
+                "How long have you been sober?",
+                ["<1 month", "1-6 months", "6-12 months", "1+ year"],
+                q1,
+                (v) => setState(() => q1 = v)),
+            _radio(
+                "How often did you consume alcohol before rehab?",
+                ["Occasional", "Weekly", "Frequent", "Daily"],
+                q2,
+                (v) => setState(() => q2 = v)),
+            _radio("Have you gone through rehab before?", ["Yes", "No"], q3,
+                (v) => setState(() => q3 = v)),
+            _radio(
+                "How are you currently feeling?",
+                ["Good", "Okay", "Stressed", "Anxious"],
+                q4,
+                (v) => setState(() => q4 = v)),
+            _radio(
+                "How often do you feel stressed or overwhelmed?",
+                ["Rarely", "Sometimes", "Often", "Always"],
+                q5,
+                (v) => setState(() => q5 = v)),
+            _radio("Do you express anxiety or panic?",
+                ["Yes", "Sometimes", "No"], q6, (v) => setState(() => q6 = v)),
+            _radio(
+                "What often causes your trigger?",
+                ["Stress", "People", "Loneliness", "Habits"],
+                q7,
+                (v) => setState(() => q7 = v)),
+            _radio(
+                "When do cravings usually occur?",
+                ["Morning", "Afternoon", "Evening", "Night"],
+                q8,
+                (v) => setState(() => q8 = v)),
+            _radio("Are there alcohol shops/bars near your house?",
+                ["Yes", "No"], q9, (v) => setState(() => q9 = v)),
+            _radio("Do you have real-time support (friends/family)?",
+                ["Yes", "No"], q10, (v) => setState(() => q10 = v)),
+            SizedBox(height: h * 0.03),
+            SizedBox(
+              width: double.infinity,
+              height: 55,
+              child: ElevatedButton(
+                onPressed: isLoading ? null : signup,
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1FA2C9)),
+                child: isLoading
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : const Text("Sign Up"),
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'Start your recovery journey today',
-                style: TextStyle(fontSize: 14, color: Color(0xFFB0B0B0)),
-              ),
-              SizedBox(height: h * 0.06),
-              _buildTextField(
-                controller: _nameController,
-                label: 'Full Name',
-                hint: 'Enter your full name',
-              ),
-              SizedBox(height: h * 0.02),
-              _buildTextField(
-                controller: _emailController,
-                label: 'Email',
-                hint: 'Enter your email',
-              ),
-              SizedBox(height: h * 0.02),
-              _buildTextField(
-                controller: _passwordController,
-                label: 'Password',
-                hint: 'Create a password',
-                isPassword: true,
-                obscurePassword: _obscurePassword,
-                onPasswordToggle: () =>
-                    setState(() => _obscurePassword = !_obscurePassword),
-              ),
-              SizedBox(height: h * 0.02),
-              _buildTextField(
-                controller: _confirmPasswordController,
-                label: 'Confirm Password',
-                hint: 'Confirm your password',
-                isPassword: true,
-                obscurePassword: _obscureConfirmPassword,
-                onPasswordToggle: () => setState(
-                  () => _obscureConfirmPassword = !_obscureConfirmPassword,
-                ),
-              ),
-              SizedBox(height: h * 0.04),
-              _buildButton(context, 'Create Account', () {
-                Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (_) => const NavBarScreen()),
-                );
-              }),
-              SizedBox(height: h * 0.03),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text(
-                    'Already have an account? ',
-                    style: TextStyle(color: Color(0xFFB0B0B0), fontSize: 13),
-                  ),
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: const Text(
-                      'Log in',
-                      style: TextStyle(
-                        color: Color(0xFF1FA2C9),
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: h * 0.05),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String label,
-    required String hint,
-    bool isPassword = false,
-    bool obscurePassword = false,
-    VoidCallback? onPasswordToggle,
-  }) {
+  Widget _input(TextEditingController c, String hint, {bool isPass = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 15),
+      child: TextField(
+        controller: c,
+        obscureText: isPass,
+        style: const TextStyle(color: Colors.white),
+        decoration: InputDecoration(
+          hintText: hint,
+          filled: true,
+          fillColor: const Color(0xFF0E2C31),
+          border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide.none),
+        ),
+      ),
+    );
+  }
+
+  Widget _radio(
+      String q, List<String> options, String val, Function(String) onChange) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: controller,
-          obscureText: isPassword ? obscurePassword : false,
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: const TextStyle(color: Color(0xFF7A7A7A)),
-            filled: true,
-            fillColor: const Color(0xFF0E2C31),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            suffixIcon: isPassword && onPasswordToggle != null
-                ? GestureDetector(
-                    onTap: onPasswordToggle,
-                    child: Icon(
-                      obscurePassword ? Icons.visibility_off : Icons.visibility,
-                      color: const Color(0xFF1FA2C9),
-                      size: 20,
-                    ),
-                  )
-                : null,
-          ),
-        ),
+        Text(q, style: const TextStyle(color: Colors.white, fontSize: 13)),
+        ...options.map((o) => RadioListTile(
+              value: o,
+              groupValue: val,
+              onChanged: (v) => onChange(v!),
+              title: Text(o, style: const TextStyle(color: Colors.white)),
+              activeColor: const Color(0xFF1FA2C9),
+            )),
       ],
     );
-  }
-
-  Widget _buildButton(
-    BuildContext context,
-    String text,
-    VoidCallback onPressed,
-  ) {
-    return SizedBox(
-      width: double.infinity,
-      height: 56,
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF1FA2C9),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-        onPressed: onPressed,
-        child: Text(
-          text,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    _confirmPasswordController.dispose();
-    super.dispose();
   }
 }
